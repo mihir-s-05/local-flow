@@ -69,10 +69,12 @@ final class DictationController: ObservableObject {
         }
         settings.$hotkey.dropFirst().sink { [weak self] key in self?.hotkey.update(hotkey: key) }.store(in: &cancellables)
         bar.attach(recorder: recorder, controller: self)
-        LocalWhisper.shared.onModelLoading = { [weak self] loading in
+        let onModelLoading: (Bool) -> Void = { [weak self] loading in
             guard let self, state == .transcribing else { return }
             transcribingText = loading ? "Loading model…" : TranscriptionService.transcribingLabel()
         }
+        LocalWhisper.shared.onModelLoading = onModelLoading
+        ParakeetEngine.shared.onModelLoading = onModelLoading
         refreshPermissions()
     }
 
@@ -178,7 +180,7 @@ final class DictationController: ObservableObject {
             return
         }
         transcribingText = TranscriptionService.transcribingLabel()
-        if settings.engineMode == .local, !LocalWhisper.shared.isReady(WhisperModel.active) {
+        if settings.engineMode == .local, !LocalEngine.isReady {
             transcribingText = "Loading model…"  // the local engine confirms via onModelLoading once the context is up
         }
         state = .transcribing

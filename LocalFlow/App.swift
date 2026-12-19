@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MoveToApplications.offerIfNeeded {
             Welcome.showIfNeeded {
                 if AppSettings.shared.onboardingDone {
-                    LocalWhisper.shared.preload()
+                    LocalEngine.preload()
                 } else {
                     WindowManager.shared.showOnboarding()
                 }

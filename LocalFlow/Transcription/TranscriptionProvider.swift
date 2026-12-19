@@ -19,6 +19,7 @@ enum TranscriptionError: LocalizedError {
     case network(Error)
     case badResponse(String)
     case modelMissing(String)
+    case neuralEngineModelMissing
     case modelFailed(String)
     case cancelled
     case allFailed(primary: Error, fallback: Error?)
@@ -73,6 +74,8 @@ enum TranscriptionError: LocalizedError {
                 return "Whisper \(title) isn't downloaded. Pick a downloaded model in Settings → Transcription."
             }
             return "No local Whisper model downloaded yet. Pick one in Settings → Transcription."
+        case .neuralEngineModelMissing:
+            return "No Neural Engine model downloaded yet. Download one in Settings → Transcription, or switch Run on to GPU."
         case .modelFailed(let why): return "Local model failed: \(why)"
         case .cancelled: return "Cancelled"
         case .allFailed(let primary, let fallback):

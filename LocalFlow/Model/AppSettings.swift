@@ -23,6 +23,11 @@ final class AppSettings: ObservableObject {
     @Published var cloudProviderID: String { didSet { defaults.set(cloudProviderID, forKey: "cloudProvider") } }
     @Published var cloudModels: [String: String] { didSet { defaults.set(cloudModels, forKey: "cloudModels") } }
     @Published var localModelID: String { didSet { defaults.set(localModelID, forKey: "localModel") } }
+    /// GPU runs the Whisper model above; Neural Engine runs Parakeet (`parakeetModelID`).
+    @Published var localAccelerator: LocalAccelerator {
+        didSet { defaults.set(localAccelerator.rawValue, forKey: "localAccelerator"); LocalEngine.preload() }
+    }
+    @Published var parakeetModelID: String { didSet { defaults.set(parakeetModelID, forKey: "parakeetModel") } }
     @Published var fallbackToLocal: Bool { didSet { defaults.set(fallbackToLocal, forKey: "fallbackToLocal") } }
     @Published var mixtureOfExperts: Bool { didSet { defaults.set(mixtureOfExperts, forKey: "mixtureOfExperts") } }
     @Published var cleanupEnabled: Bool { didSet { defaults.set(cleanupEnabled, forKey: "cleanupEnabled") } }
@@ -54,6 +59,8 @@ final class AppSettings: ObservableObject {
         cloudProviderID = defaults.string(forKey: "cloudProvider") ?? CloudProviderID.openAI.rawValue
         cloudModels = defaults.dictionary(forKey: "cloudModels") as? [String: String] ?? [:]
         localModelID = WhisperModel.named(defaults.string(forKey: "localModel") ?? WhisperModel.recommended.id).id
+        localAccelerator = LocalAccelerator(rawValue: defaults.string(forKey: "localAccelerator") ?? "") ?? .gpu
+        parakeetModelID = ParakeetModel.named(defaults.string(forKey: "parakeetModel") ?? ParakeetModel.recommended.id).id
         fallbackToLocal = defaults.object(forKey: "fallbackToLocal") as? Bool ?? true
         mixtureOfExperts = defaults.bool(forKey: "mixtureOfExperts")
         cleanupEnabled = defaults.object(forKey: "cleanupEnabled") as? Bool ?? true
@@ -109,10 +116,13 @@ final class AppSettings: ObservableObject {
         cloudModels[provider.rawValue] ?? provider.defaultModel
     }
 
-    /// The menu bar's one-line answer to "what is transcribing right now": "Local · Best", "Cloud · ElevenLabs Scribe v2",
+    /// The menu bar's one-line answer to "what is transcribing right now": "Local · Best", "Local · Neural Engine · English",
+    /// "Cloud · ElevenLabs Scribe v2",
     /// "Cloud · Mixture of experts (3 services)".
     var engineLine: String {
         switch engineMode {
+        case .local where localAccelerator == .neuralEngine:
+            return "Local · Neural Engine · \(ParakeetModel.named(parakeetModelID).title)"
         case .local:
             return "Local · \(WhisperModel.named(localModelID).title)"
         case .cloud where mixtureOfExperts:

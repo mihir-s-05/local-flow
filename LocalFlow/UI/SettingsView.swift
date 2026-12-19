@@ -108,7 +108,7 @@ struct TranscriptionSettings: View {
                 }
                 .pickerStyle(.segmented)
                 Text(settings.engineMode == .local
-                     ? "Audio never leaves this Mac. Whisper runs on your GPU."
+                     ? "Audio never leaves this Mac."
                      : "Your audio and dictionary words go only to the services below, with your own keys.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Language", selection: $settings.language) {
@@ -125,7 +125,19 @@ struct TranscriptionSettings: View {
                 if settings.engineMode == .cloud {
                     Toggle("Fall back to the local model if the cloud fails", isOn: $settings.fallbackToLocal)
                 }
-                ModelList()
+                Picker("Run on", selection: $settings.localAccelerator) {
+                    ForEach(LocalAccelerator.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Text(settings.localAccelerator == .gpu
+                     ? "Whisper on the GPU. 99 languages."
+                     : "Parakeet on the Neural Engine. Uses less power and leaves the GPU free.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if settings.localAccelerator == .gpu {
+                    ModelList()
+                } else {
+                    ParakeetModelList()
+                }
             }
         }
         .formStyle(.grouped)
@@ -401,6 +413,72 @@ struct ModelList: View {
         let alert = NSAlert()
         alert.messageText = "Delete \(model.title) (\(model.sizeText))?"
         alert.informativeText = model.isCustom ? "The file and its row are removed. You can add it again any time." : "You can download it again any time."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        let finish: (NSApplication.ModalResponse) -> Void = { if $0 == .alertFirstButtonReturn { downloader.delete(model) } }
+        if let window = NSApp.keyWindow { alert.beginSheetModal(for: window, completionHandler: finish) } else { finish(alert.runModal()) }
+    }
+}
+
+/// The Neural Engine models: same rows as the Whisper list, no custom models.
+struct ParakeetModelList: View {
+    @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var downloader = ParakeetDownloader.shared
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(ParakeetModel.all) { model in
+                let selected = settings.parakeetModelID == model.id
+                HStack(spacing: 12) {
+                    Radio(on: selected)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text(model.title).fontWeight(.semibold)
+                            Text(model.sizeText).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text(model.detail).font(.caption).foregroundStyle(.secondary)
+                        if let phase = downloader.phase[model.id] {
+                            Text(phase).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let error = downloader.errors[model.id] {
+                            Text(error).font(.caption).foregroundStyle(.red)
+                        }
+                        if selected, !model.supports(language: settings.language) {
+                            Text("Doesn't transcribe \(Locale.current.localizedString(forLanguageCode: settings.language) ?? settings.language). Pick another model or run on the GPU.")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    trailing(model)
+                }
+                .modifier(ModelRowChrome(selected: selected))
+                .onTapGesture {
+                    guard model.isDownloaded else { return }
+                    settings.parakeetModelID = model.id
+                    ParakeetEngine.shared.preload()
+                }
+                .id("\(model.id)-\(downloader.installedVersion)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func trailing(_ model: ParakeetModel) -> some View {
+        if let progress = downloader.progress[model.id] {
+            ProgressView(value: progress).frame(width: 90)
+            Button("Cancel") { downloader.cancel(model) }.actionButton().controlSize(.small)
+        } else if model.isDownloaded {
+            Label { Text("Downloaded") } icon: { Icon("check", size: 11) }.font(.caption).foregroundStyle(.green)
+            Button("Delete") { confirmDelete(model) }.actionButton().controlSize(.small)
+        } else {
+            Button("Download") { downloader.download(model) }.actionButton(prominent: true).controlSize(.small)
+        }
+    }
+
+    private func confirmDelete(_ model: ParakeetModel) {
+        let alert = NSAlert()
+        alert.messageText = "Delete Parakeet \(model.title) (\(model.sizeText))?"
+        alert.informativeText = "You can download it again any time."
         alert.addButton(withTitle: "Delete").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         let finish: (NSApplication.ModalResponse) -> Void = { if $0 == .alertFirstButtonReturn { downloader.delete(model) } }

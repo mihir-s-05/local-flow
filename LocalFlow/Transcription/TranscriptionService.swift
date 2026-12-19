@@ -32,9 +32,9 @@ final class TranscriptionService {
     let settings: AppSettings
     private let local: TranscriptionProvider
 
-    init(settings: AppSettings = .shared, local: TranscriptionProvider = LocalWhisper.shared) {
+    init(settings: AppSettings = .shared, local: TranscriptionProvider? = nil) {
         self.settings = settings
-        self.local = local
+        self.local = local ?? LocalEngine.current
     }
 
     func transcribe(samples: [Float], profile: CleanupProfile = .standard) async throws -> Outcome {
@@ -45,14 +45,14 @@ final class TranscriptionService {
         let result: TranscriptionResult
         var details: TranscriptionDetails
         let started = Date()
-        let localModel = WhisperModel.active
-        let localName = "Whisper \(localModel.title) (local)"
+        let localTitle = LocalEngine.modelTitle
+        let localName = "\(localTitle) (local)"
 
         switch settings.engineMode {
         case .local:
             let run = await attempt(local, request, attempts: 2)
             result = try run.outcome.get()
-            details = TranscriptionDetails(mode: .local, seconds: 0, attempts: [run.attempt(service: localName, model: nil)], finalFrom: "Whisper \(localModel.title)")
+            details = TranscriptionDetails(mode: .local, seconds: 0, attempts: [run.attempt(service: localName, model: nil)], finalFrom: localTitle)
         case .cloud where settings.mixtureOfExperts:
             let moe = await mixtureOfExperts(request)
             details = moe.details
@@ -61,7 +61,7 @@ final class TranscriptionService {
                 warning = moe.warning
             } else {
                 let error = moe.error ?? TranscriptionError.badResponse("no transcripts")
-                guard settings.fallbackToLocal, localModel.isDownloaded else {
+                guard settings.fallbackToLocal, LocalEngine.isDownloaded else {
                     throw TranscriptionError.allFailed(primary: error, fallback: nil)
                 }
                 let fallback = await attempt(local, request, attempts: 1)
@@ -85,7 +85,7 @@ final class TranscriptionService {
                 result = cloudResult
             } else {
                 let error = run.outcome.failureError ?? TranscriptionError.badResponse("no result")
-                guard settings.fallbackToLocal, localModel.isDownloaded else {
+                guard settings.fallbackToLocal, LocalEngine.isDownloaded else {
                     throw TranscriptionError.allFailed(primary: error, fallback: nil)
                 }
                 let fallback = await attempt(local, request, attempts: 1)
