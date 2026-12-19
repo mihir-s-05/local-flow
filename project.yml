@@ -16,6 +16,11 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
     SWIFT_STRICT_CONCURRENCY: minimal
+packages:
+  # Parakeet on the Neural Engine (Core ML). Pinned: model file names and the AsrModels API move between releases.
+  FluidAudio:
+    url: https://github.com/FluidInference/FluidAudio
+    exactVersion: 0.18.7
 targets:
   LocalFlow:
     type: application
@@ -27,6 +32,7 @@ targets:
       - framework: Vendor/whisper.xcframework
         embed: true
         codeSign: true
+      - package: FluidAudio
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jzone3.LocalFlow

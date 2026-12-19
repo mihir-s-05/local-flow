@@ -78,7 +78,7 @@ struct OnboardingView: View {
                         settings.onboardingDone = true
                         if !settings.playSoundsChosen { settings.playSounds = false }
                         settings.setOpenAtLogin(true)
-                        LocalWhisper.shared.preload()
+                        LocalEngine.preload()
                         WindowManager.shared.close("onboarding")
                     }
                     .actionButton(prominent: true)
@@ -331,6 +331,7 @@ struct OnboardingView: View {
     /// Anything that can turn speech into text yet? Otherwise the test box would ask the user to talk into nothing.
     private var canTranscribe: Bool {
         WhisperModel.allIncludingCustom.contains(where: { $0.isDownloaded })
+            || (settings.localAccelerator == .neuralEngine && ParakeetModel.active.isDownloaded)
             || (settings.engineMode == .cloud && settings.cloudProvider.apiKey != nil)
     }
 
