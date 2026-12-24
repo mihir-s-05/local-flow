@@ -424,6 +424,7 @@ struct ModelList: View {
 struct ParakeetModelList: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var downloader = ParakeetDownloader.shared
+    @ObservedObject private var streamingPreview = ParakeetStreamingPreview.shared
 
     var body: some View {
         VStack(spacing: 8) {
@@ -459,6 +460,41 @@ struct ParakeetModelList: View {
                 }
                 .id("\(model.id)-\(downloader.installedVersion)")
             }
+            Divider().padding(.vertical, 2)
+            Toggle("Trim silence with Neural Engine VAD", isOn: $settings.parakeetVadEnabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Runs Silero VAD on the Neural Engine to trim dead air and skip silent hotkey presses.")
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Toggle("Live streaming preview (Parakeet EOU)", isOn: $settings.parakeetLivePreview)
+                    Text("Streams partial words in the bar while you speak (320 ms chunks); releasing the key still runs the active model above.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let phase = streamingPreview.phase {
+                        Text(phase).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let error = streamingPreview.error {
+                        Text(error).font(.caption).foregroundStyle(.red)
+                    }
+                }
+                Spacer(minLength: 8)
+                eouTrailing
+            }
+            .id("eou-\(streamingPreview.installedVersion)")
+        }
+    }
+
+    @ViewBuilder
+    private var eouTrailing: some View {
+        if let progress = streamingPreview.progress {
+            ProgressView(value: progress).frame(width: 90)
+            Button("Cancel") { streamingPreview.cancel() }.actionButton().controlSize(.small)
+        } else if streamingPreview.isDownloaded {
+            Label { Text("Downloaded") } icon: { Icon("check", size: 11) }.font(.caption).foregroundStyle(.green)
+            Button("Delete") { streamingPreview.delete() }.actionButton().controlSize(.small)
+        } else {
+            Button("Download") { streamingPreview.download() }.actionButton(prominent: true).controlSize(.small)
         }
     }
 
