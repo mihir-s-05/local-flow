@@ -94,12 +94,19 @@ struct DictationBarView: View {
                     .overlay(Circle().stroke(.red.opacity(0.4), lineWidth: 6).scaleEffect(1 + CGFloat(recorder.level)))
                 Waveform(levels: recorder.levels)
                     .frame(width: 170, height: Self.rowHeight)
-                Label {
-                    Text(controller.handsFree ? "Tap \(AppSettings.shared.hotkey.displayName) to stop" : AudioInputDevice.current.name)
-                } icon: { Icon("mic", size: 11) }
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.tail)
-                    .frame(maxWidth: 150, alignment: .leading)
+                if !controller.livePreviewText.isEmpty {
+                    Text(controller.livePreviewText)
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.primary)
+                        .lineLimit(1).truncationMode(.head)
+                        .frame(maxWidth: 260, alignment: .leading)
+                } else {
+                    Label {
+                        Text(controller.handsFree ? "Tap \(AppSettings.shared.hotkey.displayName) to stop" : AudioInputDevice.current.name)
+                    } icon: { Icon("mic", size: 11) }
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.tail)
+                        .frame(maxWidth: 150, alignment: .leading)
+                }
             }
         case .transcribing:
             HStack(spacing: 12) {

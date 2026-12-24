@@ -25,6 +25,8 @@ final class AudioRecorder: ObservableObject {
     private var configObserver: NSObjectProtocol?
     /// Called on the main queue when a recording's engine stopped and could not be restarted.
     var onLost: (() -> Void)?
+    /// Called on the audio tap thread with each 16 kHz mono Float32 buffer while recording.
+    var onPCMBuffer: ((AVAudioPCMBuffer) -> Void)?
     /// Puts the current mode's tap (recording or the Settings meter) on an input node, for the first start and
     /// for restarts after the device's format changed.
     private var tapInstaller: ((AVAudioInputNode) throws -> Void)?
@@ -248,6 +250,7 @@ final class AudioRecorder: ObservableObject {
         guard error == nil, let data = out.floatChannelData, out.frameLength > 0 else { return }
         let chunk = Array(UnsafeBufferPointer(start: data[0], count: Int(out.frameLength)))
         lock.lock(); samples.append(contentsOf: chunk); lock.unlock()
+        onPCMBuffer?(out)
         let rms = sqrt(chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count))
         DispatchQueue.main.async {
             let normalized = self.gain.level(rms: rms)
