@@ -28,6 +28,14 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(localAccelerator.rawValue, forKey: "localAccelerator"); LocalEngine.preload() }
     }
     @Published var parakeetModelID: String { didSet { defaults.set(parakeetModelID, forKey: "parakeetModel") } }
+    /// On-ANE Silero VAD trims leading/trailing silence and drops silent presses before Parakeet runs.
+    @Published var parakeetVadEnabled: Bool {
+        didSet { defaults.set(parakeetVadEnabled, forKey: "parakeetVadEnabled"); if parakeetVadEnabled { ParakeetVAD.shared.preload() } }
+    }
+    /// Live streaming preview while speaking via Parakeet EOU (320 ms chunks); final paste still uses the active Parakeet model.
+    @Published var parakeetLivePreview: Bool {
+        didSet { defaults.set(parakeetLivePreview, forKey: "parakeetLivePreview"); if parakeetLivePreview { Task { @MainActor in ParakeetStreamingPreview.shared.preload() } } }
+    }
     @Published var fallbackToLocal: Bool { didSet { defaults.set(fallbackToLocal, forKey: "fallbackToLocal") } }
     @Published var mixtureOfExperts: Bool { didSet { defaults.set(mixtureOfExperts, forKey: "mixtureOfExperts") } }
     @Published var cleanupEnabled: Bool { didSet { defaults.set(cleanupEnabled, forKey: "cleanupEnabled") } }
@@ -61,6 +69,8 @@ final class AppSettings: ObservableObject {
         localModelID = WhisperModel.named(defaults.string(forKey: "localModel") ?? WhisperModel.recommended.id).id
         localAccelerator = LocalAccelerator(rawValue: defaults.string(forKey: "localAccelerator") ?? "") ?? .gpu
         parakeetModelID = ParakeetModel.named(defaults.string(forKey: "parakeetModel") ?? ParakeetModel.recommended.id).id
+        parakeetVadEnabled = defaults.object(forKey: "parakeetVadEnabled") as? Bool ?? true
+        parakeetLivePreview = defaults.bool(forKey: "parakeetLivePreview")
         fallbackToLocal = defaults.object(forKey: "fallbackToLocal") as? Bool ?? true
         mixtureOfExperts = defaults.bool(forKey: "mixtureOfExperts")
         cleanupEnabled = defaults.object(forKey: "cleanupEnabled") as? Bool ?? true
