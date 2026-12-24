@@ -21,6 +21,7 @@ final class DictationController: ObservableObject {
     @Published private(set) var state: State = .idle
     @Published private(set) var lastWarning: String?
     @Published private(set) var transcribingText = "Transcribing…"
+    @Published private(set) var livePreviewText = ""
     @Published private(set) var permissionProblem: String?
     @Published private(set) var hasMicrophone = AudioRecorder.hasPermission
     @Published private(set) var hasAccessibility = HotkeyMonitor.hasAccessibility
@@ -143,6 +144,18 @@ final class DictationController: ObservableObject {
             return
         }
         do {
+            livePreviewText = ""
+            if settings.engineMode == .local, settings.localAccelerator == .neuralEngine,
+               settings.parakeetLivePreview, ParakeetStreamingPreview.shared.isDownloaded {
+                let preview = ParakeetStreamingPreview.shared
+                preview.startSession { [weak self] partial in
+                    guard let self, self.state == .listening else { return }
+                    self.livePreviewText = partial
+                }
+                recorder.onPCMBuffer = { preview.feed($0) }
+            } else {
+                recorder.onPCMBuffer = nil
+            }
             try recorder.start()
             startedAt = Date()
             profile = Self.targetProfile()
@@ -167,6 +180,9 @@ final class DictationController: ObservableObject {
         handsFree = false
         hotkey.escapeArmed = false
         guard state == .listening else { return }
+        recorder.onPCMBuffer = nil
+        ParakeetStreamingPreview.shared.stopSession()
+        livePreviewText = ""
         let (samples, duration) = recorder.stop()
         // An accidental tap, or a short press with no sound in it, returns nothing. Longer quiet audio still goes to
         // the model (a low input level is not silence); if it hears nothing, `isHallucination` reports "Didn't catch anything."
@@ -392,6 +408,9 @@ final class DictationController: ObservableObject {
         handsFree = false
         hotkey.escapeArmed = false
         transcription?.cancel()
+        recorder.onPCMBuffer = nil
+        ParakeetStreamingPreview.shared.stopSession()
+        livePreviewText = ""
         if recorder.isRecording { _ = recorder.stop() }
         state = .idle
         bar.hide()

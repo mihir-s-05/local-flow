@@ -20,7 +20,7 @@ packages:
   # Parakeet on the Neural Engine (Core ML). Pinned: model file names and the AsrModels API move between releases.
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
-    exactVersion: 0.18.7
+    exactVersion: 0.18.8
 targets:
   LocalFlow:
     type: application
